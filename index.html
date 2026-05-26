@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>n8n Google Sheets Dashboard</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f5f7fb;
+      margin: 0;
+      padding: 30px;
+    }
+
+    h1 {
+      margin-bottom: 30px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+      gap: 25px;
+    }
+
+    .card {
+      background: white;
+      padding: 20px;
+      border-radius: 16px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    }
+
+    canvas {
+      width: 100% !important;
+      height: 350px !important;
+    }
+
+    .loading {
+      font-size: 18px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>AI Užklausų Statistika</h1>
+
+  <div class="loading" id="loading">
+    Kraunami duomenys...
+  </div>
+
+  <div class="grid" id="charts" style="display:none;">
+
+    <div class="card">
+      <h2>Pagalbos tipai</h2>
+      <canvas id="helpTypeChart"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>Sistemos</h2>
+      <canvas id="systemChart"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>Prioritetai</h2>
+      <canvas id="priorityChart"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>Dažnumas</h2>
+      <canvas id="frequencyChart"></canvas>
+    </div>
+
+  </div>
+
+  <script>
+
+    // PAKEISK I SAVO N8N WEBHOOK URL
+    const API_URL = "https://n8n-production-ea51e.up.railway.app/webhook/856e60be-7e79-4aff-92a1-e18a50baf888";
+
+    async function loadData() {
+
+      try {
+
+        const response = await fetch(API_URL);
+        const data = await response.json();
+
+        document.getElementById("loading").style.display = "none";
+        document.getElementById("charts").style.display = "grid";
+
+        createChart(
+          "helpTypeChart",
+          "bar",
+          countByField(data, "Pagalbos tipas")
+        );
+
+        createChart(
+          "systemChart",
+          "pie",
+          countByField(data, "Sistema")
+        );
+
+        createChart(
+          "priorityChart",
+          "doughnut",
+          countByField(data, "Prioritetas")
+        );
+
+        createChart(
+          "frequencyChart",
+          "polarArea",
+          countByField(data, "Dažnumas")
+        );
+
+      } catch (error) {
+
+        document.getElementById("loading").innerHTML =
+          "Klaida gaunant duomenis iš n8n webhook.";
+
+        console.error(error);
+      }
+    }
+
+    function countByField(data, field) {
+
+      const counts = {};
+
+      data.forEach(item => {
+
+        const value = item[field] || "Nežinoma";
+
+        counts[value] = (counts[value] || 0) + 1;
+      });
+
+      return counts;
+    }
+
+    function createChart(canvasId, type, dataset) {
+
+      const ctx = document.getElementById(canvasId);
+
+      new Chart(ctx, {
+        type: type,
+
+        data: {
+          labels: Object.keys(dataset),
+
+          datasets: [{
+            label: "Kiekis",
+            data: Object.values(dataset)
+          }]
+        },
+
+        options: {
+          responsive: true,
+
+          plugins: {
+            legend: {
+              position: "bottom"
+            }
+          }
+        }
+      });
+    }
+
+    loadData();
+
+  </script>
+
+</body>
+</html>
